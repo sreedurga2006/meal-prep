@@ -494,6 +494,7 @@
   <div class="nav-links" id="navLinks">
     <button class="nav-btn active" onclick="showPage('meal-finder',this)">Meal Finder</button>
     <button class="nav-btn" onclick="showPage('weekly-plan',this)">Weekly Plan</button>
+    <button class="nav-btn" onclick="showPage('add-recipe',this)">Add Recipe</button>
     <button class="nav-btn" onclick="showPage('grocery-list',this)">Grocery List</button>
     <button class="nav-btn" onclick="showPage('wellness',this)">Wellness</button>
   </div>
@@ -584,6 +585,30 @@
       <div id="recipeLibrary" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
     </div>
     <div class="planner-grid" id="plannerGrid"></div>
+  </div>
+
+  <!-- ──── ADD RECIPE ──────────────────────────────────────────── -->
+  <div class="page section-pad" id="page-add-recipe">
+    <div style="margin-bottom:28px;">
+      <div class="section-tag">📝 Create Recipe</div>
+      <h2 class="section-title">Share Your Recipe</h2>
+      <p class="section-sub">Add your favorite recipes to the library and meal planner.</p>
+    </div>
+    <div class="card" style="max-width:600px;">
+      <div style="display:grid;grid-template-columns:1fr 80px;gap:12px;align-items:end;">
+        <input type="text" id="newRecipeName" placeholder="Recipe name…" />
+        <input type="text" id="newRecipeEmoji" placeholder="Emoji" />
+        <input type="text" id="newRecipeTime" placeholder="Time (e.g., 20 min)" />
+        <input type="number" id="newRecipeCalories" placeholder="Calories" />
+        <input type="text" id="newRecipeTags" placeholder="Tags (comma separated)" style="grid-column:1/3;" />
+        <input type="text" id="newRecipeIngredients" placeholder="Ingredients (comma separated)" style="grid-column:1/3;" />
+        <textarea id="newRecipeInstructions" placeholder="Instructions" style="grid-column:1/3;height:120px;padding:12px;border-radius:12px;border:1.5px solid var(--border);font-family:inherit;font-size:.9rem;"></textarea>
+        <div style="grid-column:1/3;display:flex;gap:8px;justify-content:flex-end;">
+          <button class="btn-secondary" onclick="clearRecipeForm()">Clear</button>
+          <button class="btn-primary" onclick="submitNewRecipe()">Save Recipe</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ──── GROCERY LIST ─────────────────────────────────────────── -->
@@ -1071,6 +1096,43 @@ function renderRecipeLibrary() {
       <span style="color:var(--muted2);margin-left:5px;">${m.time}</span>
     </div>`
   ).join("");
+}
+
+async function clearRecipeForm() {
+  document.getElementById('newRecipeName').value = '';
+  document.getElementById('newRecipeEmoji').value = '';
+  document.getElementById('newRecipeTime').value = '';
+  document.getElementById('newRecipeCalories').value = '';
+  document.getElementById('newRecipeTags').value = '';
+  document.getElementById('newRecipeIngredients').value = '';
+  document.getElementById('newRecipeInstructions').value = '';
+  showToast('Form cleared');
+}
+
+async function submitNewRecipe() {
+  const name = (document.getElementById('newRecipeName').value || '').trim();
+  if (!name) { showToast('Recipe name is required'); return; }
+  const emoji = (document.getElementById('newRecipeEmoji').value || '').trim();
+  const time = (document.getElementById('newRecipeTime').value || '').trim();
+  const calories = parseInt(document.getElementById('newRecipeCalories').value || '0', 10) || 0;
+  const tags = (document.getElementById('newRecipeTags').value || '').split(',').map(s=>s.trim()).filter(Boolean);
+  const ingredients = (document.getElementById('newRecipeIngredients').value || '').split(',').map(s=>s.trim()).filter(Boolean);
+  const instructions = (document.getElementById('newRecipeInstructions').value || '').trim();
+
+  try {
+    const res = await fetch('/api/meals', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ name, emoji, time, calories, tags, ingredients, instructions }) });
+    if (!res.ok) { const err = await res.json().catch(()=>({error:'unknown'})); showToast('Error saving recipe: ' + (err.error || res.status)); return; }
+    const created = await res.json();
+    showToast(`Recipe "${created.name}" added`);
+    // refresh meals and UI
+    await fetchMeals();
+    renderRecipeLibrary();
+    // clear form
+    clearRecipeForm();
+  } catch (e) {
+    console.error(e);
+    showToast('Failed to save recipe');
+  }
 }
 
 /* ════════════════════════════════════════════════════════════════

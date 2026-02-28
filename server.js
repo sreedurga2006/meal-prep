@@ -74,6 +74,27 @@ app.get('/api/meals', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// API: create a new meal
+app.post('/api/meals', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'name required' });
+    const emoji = body.emoji || '';
+    const time = body.time || '';
+    const calories = parseInt(body.calories || (body.cal || 0), 10) || 0;
+    const tags = Array.isArray(body.tags) ? body.tags : (typeof body.tags === 'string' ? body.tags.split(',').map(s=>s.trim()).filter(Boolean) : []);
+    const ingredients = Array.isArray(body.ingredients) ? body.ingredients : (typeof body.ingredients === 'string' ? body.ingredients.split(',').map(s=>s.trim()).filter(Boolean) : []);
+    const instructions = body.instructions || body.ins || '';
+
+    const stmt = await runAsync(`INSERT INTO meals (name,emoji,time,calories,tags,ingredients,instructions) VALUES (?,?,?,?,?,?,?)`, [name, emoji, time, calories, JSON.stringify(tags), JSON.stringify(ingredients), instructions]);
+    // Return the created meal (fetch by lastID)
+    const created = await getAsync(`SELECT * FROM meals WHERE id = ?`, [stmt.lastID]);
+    const out = created ? { id: created.id, name: created.name, emoji: created.emoji, time: created.time, calories: created.calories, tags: JSON.parse(created.tags||'[]'), ingredients: JSON.parse(created.ingredients||'[]'), instructions: created.instructions } : null;
+    res.status(201).json(out);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // API: suggest meals by ingredients (POST body: { ingredients: [] })
 app.post('/api/suggest', async (req, res) => {
   try {
